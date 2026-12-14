@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from functools import partial
 from typing import NamedTuple
-from urllib.parse import parse_qsl, quote, unquote, urlparse
+from urllib.parse import parse_qsl, quote, unquote, urlencode, urlparse
 
 try:
     import ssl
@@ -94,10 +94,18 @@ def as_url(scheme, host=None, port=None, user=None, password=None,
             else:
                 parts.extend([':', safequote(password)])
         parts.append('@')
-    parts.append(safequote(host) if host else '')
+    if host:
+        if ':' in host and not (host.startswith('[') and host.endswith(']')):
+            parts.append(f'[{host}]')
+        else:
+            parts.append(safequote(host))
     if port:
         parts.extend([':', port])
     parts.extend(['/', path])
+    if query:
+        qs = urlencode(query) if isinstance(query, Mapping) else str(query)
+        if qs:
+            parts.extend(['?', qs])
     return ''.join(str(part) for part in parts if part)
 
 
