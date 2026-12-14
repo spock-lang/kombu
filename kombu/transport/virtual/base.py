@@ -194,6 +194,12 @@ class QoS:
             self, self.restore_unacked_once, exitpriority=1,
         )
 
+    def _unacked_count(self):
+        delivered = self._delivered
+        if not self._dirty:
+            return len(delivered)
+        return len(delivered) - len(self._dirty.intersection(delivered))
+
     def can_consume(self):
         """Return true if the channel can be consumed from.
 
@@ -201,7 +207,7 @@ class QoS:
         prefetch limits.
         """
         pcount = self.prefetch_count
-        return not pcount or len(self._delivered) - len(self._dirty) < pcount
+        return not pcount or self._unacked_count() < pcount
 
     def can_consume_max_estimate(self):
         """Return the maximum number of messages allowed to be returned.
@@ -217,7 +223,7 @@ class QoS:
         """
         pcount = self.prefetch_count
         if pcount:
-            return max(pcount - (len(self._delivered) - len(self._dirty)), 0)
+            return max(pcount - self._unacked_count(), 0)
 
     def append(self, message, delivery_tag):
         """Append message to transactional state."""
@@ -245,7 +251,7 @@ class QoS:
 
     def reject(self, delivery_tag, requeue=False):
         """Remove from transactional state and requeue message."""
-        if requeue:
+        if requeue and delivery_tag not in self._dirty:
             self.channel._restore_at_beginning(self._delivered[delivery_tag])
         self._quick_ack(delivery_tag)
 
